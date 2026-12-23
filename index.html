@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>stdfind: search the C++ standard library by task</title>
+<style>
+:root{color-scheme:light;--bg:#f3f6f8;--card:#fff;--ink:#14232e;--mute:#566a78;--line:#cfdae2;--blue:#0b63ce;--cell:#ffd966;--code:#14232e;--codeink:#e6eef5}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1a23;--card:#172633;--ink:#e6eef5;--mute:#98adbd;--line:#2c4050;--blue:#72b4ff;--cell:#7a5d00;--code:#08121a;--codeink:#e6eef5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+header,main{max-width:860px;margin:auto;padding:0 18px}
+header{padding-top:40px}
+h1{font-size:clamp(1.8rem,5vw,2.8rem);line-height:1.1;margin:0 0 18px;letter-spacing:-.02em}
+input{width:100%;font:1.15rem ui-monospace,Consolas,monospace;padding:16px;border:2px solid var(--blue);border-radius:6px;background:var(--card);color:var(--ink)}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+label{display:block;margin-top:12px}select{font:inherit;padding:4px 8px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:4px}
+button{font:inherit;font-size:.9rem;padding:4px 12px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--bg)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+details{background:var(--card);border:1px solid var(--line);border-radius:6px;margin:8px 0}
+summary{padding:12px 16px;cursor:pointer}
+summary b{font:700 1.05rem ui-monospace,Consolas,monospace;color:var(--blue);margin-right:10px}
+.body{padding:0 16px 16px}
+.meta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.meta code{font-size:1rem}
+.meta span{color:var(--mute);font-size:.9rem}
+.viz{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:14px 0}
+.state{border:1px dashed var(--mute);border-radius:6px;padding:10px}
+.row{display:flex;align-items:center;gap:4px;margin:4px 0;font-family:ui-monospace,Consolas,monospace;flex-wrap:wrap}
+.row em{font-style:normal;color:var(--mute);min-width:56px}
+.row i{font-style:normal;background:var(--cell);border:1px solid var(--ink);padding:3px 9px;min-width:34px;text-align:center}
+.arrow{font-size:1.8rem;color:var(--blue)}
+pre{background:var(--code);color:var(--codeink);padding:14px;border-radius:6px;overflow-x:auto;font-size:.88rem}
+footer{color:var(--mute);padding:24px 0;font-size:.9rem}
+</style>
+</head>
+<body>
+<header>
+<h1>What do you need C++ to do?</h1>
+<input id="q" type="search" placeholder="remove duplicates, print true/false…" aria-label="Search by task or name" autofocus>
+<label>C++ standard <select id="std"><option value="0">All standards</option><option value="1">C++11 and newer</option><option value="2">C++14 and newer</option><option value="3">C++17 and newer</option><option value="4">C++20 and newer</option><option value="5">C++23 and newer</option></select></label>
+<nav id="cats"></nav>
+<p id="count" aria-live="polite"></p>
+</header>
+<main><div id="list"></div>
+<footer>Press / to search. Examples are fragments: put statements inside a function and add the listed headers.</footer></main>
+<script>
+// Entry format, separated by "~~~":
+// name | header | since | category | search words
+// summary
+// picture: before => after   (rows split by ";", "label: cell cell")
+// example code (all remaining lines)
+const RAW = String.raw`std::move|<utility>|C++11|Utilities|transfer ownership avoid copy rvalue
+Casts to an rvalue so a resource can be moved instead of copied. The source stays valid, but its value is unspecified.
+a: H i ; b: ∅ => a: ? ; b: H i
+std::string a = "Hi";
+std::string b = std::move(a); // don't rely on a's value now
+~~~
+std::swap|<utility>|C++98|Utilities|exchange two values
+Exchanges the values of two objects.
+a: 1 ; b: 2 => a: 2 ; b: 1
+int a = 1, b = 2;
+std::swap(a, b); // a == 2, b == 1
+~~~
+std::exchange|<utility>|C++14|Utilities|replace and return old value
+Assigns a new value and returns the old one.
+x: 5 ; old: ∅ => x: 9 ; old: 5
+int x = 5;
+int old = std::exchange(x, 9);
+~~~
+std::boolalpha|<iostream>|C++98|Input and output|alphabool print bool true false text
+Makes streams read and write bools as true/false. It stays on until std::noboolalpha.
+out: 1 0 => out: true false
+std::cout << std::boolalpha << true << ' ' << false;
+// true false
+~~~
+std::setw|<iomanip>|C++98|Input and output|width align columns padding table
+Sets the minimum width of the next item only.
+out: 4 2 => out: · · · 4 2
+std::cout << std::setw(5) << 42; // "   42"
+~~~
+std::setprecision|<iomanip>|C++98|Input and output|decimal places float rounding format
+Sets precision. With std::fixed it counts digits after the point.
+pi: 3.14159 => out: 3.14
+std::cout << std::fixed << std::setprecision(2) << 3.14159;
+~~~
+std::getline|<string>|C++98|Strings|read whole line with spaces input split delimiter
+Reads up to a newline or a chosen delimiter.
+in: a,b,c => parts: a b c
+std::istringstream in("a,b,c"); // <sstream>
+std::string part;
+while (std::getline(in, part, ',')) std::cout << part << '\n';
+~~~
+std::to_string|<string>|C++11|Strings|convert number int to string
+Turns a number into a string.
+n: 42 => s: '4' '2'
+std::string s = std::to_string(42); // "42"
+~~~
+std::stoi|<string>|C++11|Strings|convert string to int parse number
+Parses an int. Throws on invalid or out-of-range input.
+s: '4' '2' => n: 42
+int n = std::stoi("42");
+~~~
+std::stringstream|<sstream>|C++98|Strings|split words build string parse
+An in-memory stream for building or splitting text.
+s: "to_be" => words: to be
+std::stringstream ss("to be");
+std::string w;
+while (ss >> w) std::cout << w << '\n';
+~~~
+std::string_view|<string_view>|C++17|Strings|substring without copy read only
+A non-owning view of characters. The original must outlive it.
+s: h e l l o => view: h e l
+std::string s = "hello";
+std::string_view v(s.data(), 3); // "hel"
+~~~
+std::vector|<vector>|C++98|Containers|dynamic array list append push emplace
+A resizable contiguous array, and the usual default container.
+v: 1 2 => v: 1 2 3
+std::vector<int> v{1, 2};
+v.push_back(3);
+~~~
+std::unordered_map|<unordered_map>|C++11|Containers|hash map dictionary key value lookup count frequency
+Key to value storage with average constant-time lookup.
+keys: ∅ => cat: 2 ; dog: 1
+std::unordered_map<std::string, int> freq;
+for (auto w : {"cat", "dog", "cat"}) ++freq[w];
+~~~
+std::set|<set>|C++98|Containers|unique sorted values no duplicates
+Keeps unique values in sorted order.
+in: 3 1 3 2 => set: 1 2 3
+std::set<int> s{3, 1, 3, 2}; // 1 2 3
+~~~
+std::priority_queue|<queue>|C++98|Containers|heap largest first smallest top
+A heap that gives the largest element first by default.
+in: 2 9 4 => top: 9 ; rest: 4 2
+std::priority_queue<int> q;
+for (int x : {2, 9, 4}) q.push(x);
+std::cout << q.top(); // 9
+~~~
+std::sort|<algorithm>|C++98|Algorithms|order ascending descending arrange
+Sorts a range. Equal elements may change their relative order.
+v: 3 1 2 => v: 1 2 3
+std::vector<int> v{3, 1, 2};
+std::sort(v.begin(), v.end());
+~~~
+std::find|<algorithm>|C++98|Algorithms|search element contains index
+Returns an iterator to the first match, or the end iterator.
+v: 4 7 9 ; want: 7 => index: 1
+std::vector<int> v{4, 7, 9};
+auto it = std::find(v.begin(), v.end(), 7);
+if (it != v.end()) std::cout << it - v.begin(); // 1
+~~~
+std::count_if|<algorithm>|C++98|Algorithms|count matching condition how many
+Counts elements that satisfy a condition.
+v: 1 2 3 4 => evens: 2
+std::vector<int> v{1, 2, 3, 4};
+auto n = std::count_if(v.begin(), v.end(), [](int x) { return x % 2 == 0; });
+~~~
+std::transform|<algorithm>|C++98|Algorithms|map apply function each uppercase convert
+Applies a function to each element and writes the results.
+v: 1 2 3 => v: 2 4 6
+std::vector<int> v{1, 2, 3};
+std::transform(v.begin(), v.end(), v.begin(), [](int x) { return x * 2; });
+~~~
+std::reverse|<algorithm>|C++98|Algorithms|flip backwards order
+Reverses a range in place.
+v: 1 2 3 => v: 3 2 1
+std::string v = "123";
+std::reverse(v.begin(), v.end());
+~~~
+std::unique|<algorithm>|C++98|Algorithms|remove duplicates dedupe erase
+Compacts adjacent duplicates, then erase trims the leftovers. Sort first to remove all duplicates.
+v: 2 1 2 1 => sorted: 1 1 2 2 ; result: 1 2
+std::vector<int> v{2, 1, 2, 1};
+std::sort(v.begin(), v.end());
+v.erase(std::unique(v.begin(), v.end()), v.end());
+~~~
+std::rotate|<algorithm>|C++98|Algorithms|shift left right circular
+Moves a chosen middle element to the front, wrapping the rest.
+v: 1 2 3 4 => v: 2 3 4 1
+std::vector<int> v{1, 2, 3, 4};
+std::rotate(v.begin(), v.begin() + 1, v.end());
+~~~
+std::lower_bound|<algorithm>|C++98|Algorithms|binary search sorted insert position
+In a sorted range, finds the first element not less than a value.
+v: 1 3 5 7 ; want: 4 => found: 5
+std::vector<int> v{1, 3, 5, 7};
+auto it = std::lower_bound(v.begin(), v.end(), 4); // *it == 5
+~~~
+std::max_element|<algorithm>|C++98|Algorithms|maximum largest biggest
+Returns an iterator to the largest element.
+v: 3 9 2 => max: 9
+std::vector<int> v{3, 9, 2};
+int m = *std::max_element(v.begin(), v.end()); // v must not be empty
+~~~
+std::clamp|<algorithm>|C++17|Algorithms|limit value range min max bound
+Keeps a value between a low and high limit.
+x: 15 ; range: 0 10 => result: 10
+int r = std::clamp(15, 0, 10); // 10
+~~~
+std::accumulate|<numeric>|C++98|Algorithms|sum total add reduce
+Folds a range into one value. The start value sets the result type.
+v: 1 2 3 => sum: 6
+std::vector<int> v{1, 2, 3};
+int sum = std::accumulate(v.begin(), v.end(), 0);
+~~~
+std::iota|<numeric>|C++11|Algorithms|fill sequence range increasing numbers
+Fills a range with increasing values.
+v: 0 0 0 => v: 1 2 3
+std::vector<int> v(3);
+std::iota(v.begin(), v.end(), 1);
+~~~
+std::unique_ptr|<memory>|C++11|Memory and types|smart pointer own heap memory leak
+Sole owner of an object; frees it automatically. std::make_unique needs C++14.
+p: obj ; q: ∅ => p: ∅ ; q: obj
+auto p = std::make_unique<int>(7);
+auto q = std::move(p); // p is now null
+~~~
+std::shared_ptr|<memory>|C++11|Memory and types|shared ownership reference count pointer
+The object is freed when its last owner goes away.
+a: obj ; count: 1 => a: obj ; b: obj ; count: 2
+auto a = std::make_shared<int>(7);
+auto b = a; // a.use_count() == 2
+~~~
+std::optional|<optional>|C++17|Memory and types|maybe no value nullable return
+Holds a value or nothing.
+result: ∅ => result: 42
+std::optional<int> r;
+std::cout << r.value_or(-1); // -1
+r = 42;
+~~~
+std::variant|<variant>|C++17|Memory and types|one of several types union
+A type-safe union holding one of the listed types.
+v: int:5 => v: str:hi
+std::variant<int, std::string> v = 5;
+v = "hi";
+std::cout << std::get<std::string>(v);
+~~~
+std::thread|<thread>|C++11|Concurrency and time|run parallel concurrent task background
+Runs a function on a new thread. Call join or detach before it is destroyed.
+threads: main => threads: main worker
+std::thread t([] { std::cout << "work"; });
+t.join();
+~~~
+std::lock_guard|<mutex>|C++11|Concurrency and time|mutex lock thread safe race condition
+Locks a mutex and unlocks it when the scope ends.
+lock: open ; n: 0 => lock: open ; n: 1
+std::mutex m;
+int n = 0;
+{ std::lock_guard<std::mutex> g(m); ++n; }
+~~~
+std::chrono::steady_clock|<chrono>|C++11|Concurrency and time|measure elapsed time benchmark timer
+A clock that never goes backwards, suited to timing code.
+start: t0 ; end: t1 => elapsed: t1-t0
+auto t0 = std::chrono::steady_clock::now();
+// work
+std::chrono::duration<double> s = std::chrono::steady_clock::now() - t0;
+~~~
+std::make_pair|<utility>|C++98|Utilities|two values tuple pair
+Bundles two values, deducing their types.
+a: 1 ; b: x => pair: 1 x
+auto p = std::make_pair(1, 'x'); // p.first, p.second
+~~~
+std::tuple|<tuple>|C++11|Utilities|return multiple values unpack
+Holds a fixed set of values of different types. Unpacking with auto [..] needs C++17.
+values: 1 hi => id: 1 ; name: hi
+std::tuple t{1, std::string("hi")}; // C++17
+auto [id, name] = t;
+~~~
+std::map|<map>|C++98|Containers|sorted dictionary key value ordered
+Key to value storage kept sorted by key.
+in: b:2 a:1 => map: a:1 b:2
+std::map<std::string, int> m{{"b", 2}, {"a", 1}};
+~~~
+std::array|<array>|C++11|Containers|fixed size array
+A fixed-size array that knows its length.
+a: 1 2 3 => size: 3
+std::array<int, 3> a{1, 2, 3};
+~~~
+std::deque|<deque>|C++98|Containers|double ended queue push front back
+Fast insertion and removal at both ends.
+d: 2 => d: 1 2 3
+std::deque<int> d{2};
+d.push_front(1);
+d.push_back(3);
+~~~
+std::remove_if|<algorithm>|C++98|Algorithms|delete filter elements by condition erase
+Shifts kept elements forward. Call erase to actually shrink the container.
+v: 1 2 3 4 => v: 1 3
+std::vector<int> v{1, 2, 3, 4};
+v.erase(std::remove_if(v.begin(), v.end(), [](int x) { return x % 2 == 0; }), v.end());
+~~~
+std::all_of|<algorithm>|C++11|Algorithms|any none check every condition
+Checks every element. any_of and none_of work the same way.
+v: 2 4 6 => all_even: true
+std::vector<int> v{2, 4, 6};
+bool ok = std::all_of(v.begin(), v.end(), [](int x) { return x % 2 == 0; });
+~~~
+std::filesystem::directory_iterator|<filesystem>|C++17|Input and output|list files folder directory path
+Walks the entries of a folder.
+dir: . => files: a.txt b.txt
+for (const auto& e : std::filesystem::directory_iterator("."))
+    std::cout << e.path() << '\n';
+~~~
+std::from_chars|<charconv>|C++17|Strings|fast parse number without exceptions
+Parses numbers without exceptions or locale.
+s: '4' '2' => n: 42
+std::string s = "42";
+int n = 0;
+auto [ptr, ec] = std::from_chars(s.data(), s.data() + s.size(), n);
+if (ec == std::errc{}) std::cout << n;
+~~~
+std::any|<any>|C++17|Memory and types|hold any type
+Holds a value of any copyable type.
+a: int:1 => a: str:hi
+std::any a = 1;
+a = std::string("hi");
+auto s = std::any_cast<std::string>(a);
+~~~
+std::reduce|<numeric>|C++17|Algorithms|parallel sum total
+Like accumulate, but may reorder, so the operation should be associative and commutative.
+v: 1 2 3 => sum: 6
+std::vector<int> v{1, 2, 3};
+int s = std::reduce(v.begin(), v.end());
+~~~
+std::scoped_lock|<mutex>|C++17|Concurrency and time|lock multiple mutexes deadlock
+Locks several mutexes together without deadlock.
+a: open ; b: open => a: locked ; b: locked
+std::mutex a, b;
+std::scoped_lock lock(a, b);
+~~~
+std::format|<format>|C++20|Input and output|string formatting placeholders printf
+Builds a string from a format pattern.
+n: 7 => s: id=007
+std::string s = std::format("id={:03}", 7);
+~~~
+std::ranges::sort|<algorithm>|C++20|Algorithms|sort whole container by member projection
+Sorts a whole container, optionally by a member.
+ages: 30 20 => ages: 20 30
+struct P { int age; };
+std::vector<P> v{{30}, {20}};
+std::ranges::sort(v, {}, &P::age);
+~~~
+std::views::filter|<ranges>|C++20|Algorithms|lazy pipeline select transform
+A lazy view of matching elements. Combine it with views::transform using |.
+v: 1 2 3 4 => view: 4 16
+std::vector<int> v{1, 2, 3, 4};
+for (int x : v | std::views::filter([](int n) { return n % 2 == 0; })
+               | std::views::transform([](int n) { return n * n; }))
+    std::cout << x << ' ';
+~~~
+std::span|<span>|C++20|Containers|view array pointer and size
+A non-owning view of contiguous elements.
+a: 1 2 3 => span: 1 2 3
+void print(std::span<const int> s) {
+    for (int x : s) std::cout << x;
+}
+~~~
+contains|<map>|C++20|Containers|key exists check map set
+Tests whether a map or set has a key. Include <set> or the unordered headers for those types.
+map: a:1 => has_a: true
+std::map<char, int> m{{'a', 1}};
+bool has = m.contains('a');
+~~~
+std::erase_if|<vector>|C++20|Containers|remove delete elements condition
+Removes matching elements in one call.
+v: 1 2 3 4 => v: 1 3
+std::vector<int> v{1, 2, 3, 4};
+std::erase_if(v, [](int x) { return x % 2 == 0; });
+~~~
+starts_with / ends_with|<string>|C++20|Strings|prefix suffix check
+Tests the beginning or end of a string.
+s: main.cpp => cpp: true
+std::string s = "main.cpp";
+bool cpp = s.ends_with(".cpp");
+~~~
+std::jthread|<thread>|C++20|Concurrency and time|thread auto join stop cancel
+A thread that requests stop and joins when destroyed.
+threads: main worker => threads: main
+std::jthread t([](std::stop_token st) {
+    while (!st.stop_requested()) std::this_thread::yield();
+});
+~~~
+std::counting_semaphore|<semaphore>|C++20|Concurrency and time|limit concurrent access
+Limits how many threads can proceed at once.
+permits: 2 => permits: 1
+std::counting_semaphore<2> sem(2);
+sem.acquire();
+sem.release();
+~~~
+std::bit_cast|<bit>|C++20|Memory and types|reinterpret bits type punning
+Reinterprets the bytes of a value as another type of the same size.
+f: 1.0f => bits: 0x3f800000
+auto bits = std::bit_cast<std::uint32_t>(1.0f); // <cstdint>
+~~~
+std::numbers::pi|<numbers>|C++20|Utilities|math constants
+Standard math constants.
+r: 1 => area: 3.14159
+double area = std::numbers::pi * 1.0 * 1.0;
+~~~
+std::print|<print>|C++23|Input and output|println formatted output console
+Formats and prints in one call. std::println adds a newline.
+n: 7 => out: n=7
+std::println("n={}", 7);
+~~~
+std::expected|<expected>|C++23|Memory and types|error handling result without exceptions
+Holds either a result or an error.
+in: -1 => error: negative
+std::expected<int, std::string> check(int x) {
+    if (x < 0) return std::unexpected("negative");
+    return x;
+}
+~~~
+std::ranges::to|<ranges>|C++23|Algorithms|view range convert to vector collect
+Collects a range into a container.
+view: 0 1 2 => v: 0 1 2
+auto v = std::views::iota(0, 3) | std::ranges::to<std::vector>();
+~~~
+std::views::zip|<ranges>|C++23|Algorithms|iterate two containers together
+Walks several ranges in step.
+a: 1 2 ; b: x y => zipped: 1x 2y
+std::vector a{1, 2};
+std::string b = "xy";
+for (auto [n, c] : std::views::zip(a, b)) std::cout << n << c;
+~~~
+std::ranges::contains|<algorithm>|C++23|Algorithms|value exists in vector
+Tests whether a range holds a value.
+v: 1 2 3 => has_2: true
+std::vector v{1, 2, 3};
+bool has = std::ranges::contains(v, 2);
+~~~
+std::to_underlying|<utility>|C++23|Utilities|enum to int
+Converts an enum to its underlying integer type.
+e: Red => n: 0
+enum class Color { Red };
+auto n = std::to_underlying(Color::Red);`;
+
+const data = RAW.split('\n~~~\n').map(block => {
+  const [head, desc, pic, ...code] = block.split('\n');
+  const [name, header, since, cat, words] = head.split('|');
+  return { name, header, since, cat, words, desc, pic, code: code.join('\n') };
+});
+
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+
+function picture(spec) {
+  const box = el('div', 'viz');
+  box.setAttribute('role', 'img');
+  box.setAttribute('aria-label', 'Before: ' + spec.replace('=>', 'After:'));
+  spec.split(' => ').forEach((state, i) => {
+    if (i) box.append(el('span', 'arrow', '→'));
+    const s = el('div', 'state');
+    s.append(el('strong', '', i ? 'After' : 'Before'));
+    state.split(' ; ').forEach(row => {
+      const at = row.indexOf(': ');
+      const r = el('div', 'row');
+      r.append(el('em', '', row.slice(0, at)), ...row.slice(at + 2).split(' ').map(c => el('i', '', c.replace(/_/g, ' '))));
+      s.append(r);
+    });
+    box.append(s);
+  });
+  return box;
+}
+
+const q = document.getElementById('q'), list = document.getElementById('list');
+let cat = 'All';
+
+function render() {
+  const skip = ['a', 'an', 'the', 'to', 'of', 'how', 'in'];
+  const terms = q.value.toLowerCase().split(/\s+/).filter(t => t && !skip.includes(t));
+  const min = +document.getElementById('std').value;
+  const vers = ['C++98', 'C++11', 'C++14', 'C++17', 'C++20', 'C++23'];
+  const hits = data.filter(d => (cat === 'All' || d.cat === cat) && vers.indexOf(d.since) >= min).map(d => {
+    const text = [d.name, d.header, d.words, d.desc].join(' ').toLowerCase();
+    const score = terms.reduce((n, t) => n + (d.name.includes(t) ? 3 : d.words.includes(t) ? 2 : text.includes(t) ? 1 : 0), 0);
+    return { d, score };
+  }).filter(h => !terms.length || h.score).sort((a, b) => b.score - a.score);
+
+  document.getElementById('count').textContent = hits.length
+    ? hits.length + (hits.length === 1 ? ' result' : ' results')
+    : 'Nothing matched. Try a simpler word such as "sort" or "convert", or widen the filters.';
+
+  list.replaceChildren(...hits.map(({ d }, i) => {
+    const card = el('details');
+    card.open = terms.length > 0 && i === 0;
+    const sum = el('summary');
+    sum.append(el('b', '', d.name), d.desc.split('. ')[0].replace(/\.$/, ''));
+    const meta = el('div', 'meta');
+    const copy = el('button', '', 'Copy include');
+    copy.onclick = () => navigator.clipboard.writeText('#include ' + d.header)
+      .then(() => copy.textContent = 'Copied', () => copy.textContent = 'Copy failed');
+    meta.append(el('code', '', '#include ' + d.header), copy, el('span', '', 'Since ' + d.since));
+    const body = el('div', 'body'), pre = el('pre');
+    pre.append(el('code', '', d.code));
+    body.append(meta, el('p', '', d.desc), picture(d.pic), pre);
+    card.append(sum, body);
+    return card;
+  }));
+}
+
+['All', ...new Set(data.map(d => d.cat))].forEach(c => {
+  const b = el('button', '', c);
+  b.setAttribute('aria-pressed', c === cat);
+  b.onclick = () => {
+    cat = c;
+    [...b.parentNode.children].forEach(x => x.setAttribute('aria-pressed', x === b));
+    render();
+  };
+  document.getElementById('cats').append(b);
+});
+q.oninput = () => { history.replaceState(null, '', '#' + encodeURIComponent(q.value)); render(); };
+document.getElementById('std').onchange = render;
+addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== q) { e.preventDefault(); q.focus(); } });
+try { q.value = decodeURIComponent(location.hash.slice(1)); } catch {}
+render();
+</script>
+</body>
+</html>
