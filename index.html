@@ -261,13 +261,13 @@ std::variant<int, std::string> v = 5;
 v = "hi";
 std::cout << std::get<std::string>(v);
 ~~~
-std::thread|<thread>|C++11|Concurrency and time|run parallel concurrent task background
+std::thread|<thread>|C++11|Concurrency|run parallel concurrent task background
 Runs a function on a new thread. Call join or detach before it is destroyed.
 threads: main => threads: main worker
 std::thread t([] { std::cout << "work"; });
 t.join();
 ~~~
-std::lock_guard|<mutex>|C++11|Concurrency and time|mutex lock thread safe race condition
+std::lock_guard|<mutex>|C++11|Concurrency|mutex lock thread safe race condition
 Locks a mutex and unlocks it when the scope ends.
 lock: open ; n: 0 => lock: open ; n: 1
 std::mutex m;
@@ -275,7 +275,7 @@ int n = 0;
 { std::lock_guard<std::mutex> g(m); ++n; }
 std::cout << n;
 ~~~
-std::chrono::steady_clock|<chrono>|C++11|Concurrency and time|measure elapsed time benchmark timer
+std::chrono::steady_clock|<chrono>|C++11|Time|time measure elapsed time benchmark timer
 A clock that never goes backwards, suited to timing code.
 start: t0 ; end: t1 => elapsed: t1-t0
 auto t0 = std::chrono::steady_clock::now();
@@ -359,7 +359,7 @@ std::vector<int> v{1, 2, 3};
 int s = std::reduce(v.begin(), v.end());
 std::cout << s;
 ~~~
-std::scoped_lock|<mutex>|C++17|Concurrency and time|lock multiple mutexes deadlock
+std::scoped_lock|<mutex>|C++17|Concurrency|lock multiple mutexes deadlock
 Locks several mutexes together without deadlock.
 a: open ; b: open => a: locked ; b: locked
 std::mutex a, b;
@@ -418,14 +418,14 @@ std::string s = "main.cpp";
 bool cpp = s.ends_with(".cpp");
 std::cout << std::boolalpha << cpp;
 ~~~
-std::jthread|<thread>|C++20|Concurrency and time|thread auto join stop cancel
+std::jthread|<thread>|C++20|Concurrency|thread auto join stop cancel
 A thread that requests stop and joins when destroyed.
 threads: main worker => threads: main
 std::jthread t([](std::stop_token st) {
     while (!st.stop_requested()) std::this_thread::yield();
 });
 ~~~
-std::counting_semaphore|<semaphore>|C++20|Concurrency and time|limit concurrent access
+std::counting_semaphore|<semaphore>|C++20|Concurrency|limit concurrent access
 Limits how many threads can proceed at once.
 permits: 2 => permits: 1
 std::counting_semaphore<2> sem(2);
@@ -548,10 +548,160 @@ v: 1 2 3 4 5 => picked: ? ? ?
 std::vector<int> v{1, 2, 3, 4, 5}, out;
 std::mt19937 gen(42);
 std::sample(v.begin(), v.end(), std::back_inserter(out), 3, gen);
-for (int x : out) std::cout << x << ' ';`;
+for (int x : out) std::cout << x << ' ';
+~~~
+std::chrono_literals|<chrono>|C++14|Time|time literals seconds ms minutes hours suffix
+Suffixes such as ms, s, min and h that create durations.
+text: 2s 500ms => ms: 2500
+using namespace std::chrono_literals;
+auto total = 2s + 500ms;
+std::cout << total.count() << "ms";
+~~~
+std::chrono::duration|<chrono>|C++11|Time|time length interval span
+A length of time, stored as a count of some unit.
+minutes: 2 => seconds: 120
+std::chrono::minutes m(2);
+std::chrono::seconds sec = m;
+std::cout << sec.count();
+~~~
+std::chrono::duration_cast|<chrono>|C++11|Time|time convert units truncate
+Converts between units, including conversions that lose precision.
+ms: 3700 => s: 3
+using namespace std::chrono_literals;
+auto sec = std::chrono::duration_cast<std::chrono::seconds>(3700ms);
+std::cout << sec.count();
+~~~
+std::chrono::floor|<chrono>|C++17|Time|time round ceil floor duration
+Rounds a duration down. std::chrono::ceil and round also exist.
+ms: 3700 => floor: 3 ; round: 4
+using namespace std::chrono_literals;
+namespace ch = std::chrono;
+std::cout << ch::floor<ch::seconds>(3700ms).count() << ' '
+          << ch::round<ch::seconds>(3700ms).count();
+~~~
+std::chrono::time_point|<chrono>|C++11|Time|time instant deadline difference
+A moment on a clock. Subtracting two gives a duration.
+start: t ; add: 5s => end: t+5s
+using namespace std::chrono_literals;
+auto start = std::chrono::steady_clock::now();
+auto end = start + 5s;
+std::cout << (end - start) / 1s;
+~~~
+std::chrono::system_clock|<chrono>|C++11|Time|time current date wall clock unix epoch timestamp
+The wall clock. Use it for dates and timestamps, not for measuring elapsed time.
+clock: now => unix: seconds
+namespace ch = std::chrono;
+auto now = ch::system_clock::now();
+std::cout << ch::duration_cast<ch::seconds>(now.time_since_epoch()).count();
+~~~
+std::chrono::high_resolution_clock|<chrono>|C++11|Time|time precise benchmark
+The clock with the shortest tick. It may be an alias of another clock, so prefer steady_clock for timing.
+work: run => elapsed: ns
+namespace ch = std::chrono;
+auto t0 = ch::high_resolution_clock::now();
+auto t1 = ch::high_resolution_clock::now();
+std::cout << ch::duration_cast<ch::nanoseconds>(t1 - t0).count();
+~~~
+std::this_thread::sleep_for|<thread>|C++11|Time|time sleep wait delay pause
+Pauses the current thread for at least the given duration.
+thread: running => thread: resumed
+using namespace std::chrono_literals;
+std::this_thread::sleep_for(100ms);
+std::cout << "awake";
+~~~
+std::this_thread::sleep_until|<thread>|C++11|Time|time sleep until deadline periodic
+Pauses the current thread until a time point.
+now: t => wake: t+100ms
+using namespace std::chrono_literals;
+auto deadline = std::chrono::steady_clock::now() + 100ms;
+std::this_thread::sleep_until(deadline);
+std::cout << "deadline reached";
+~~~
+std::time|<ctime>|C++98|Time|time c style current epoch time_t
+C-style current calendar time, usually seconds since 1970.
+clock: now => t: time_t
+std::time_t t = std::time(nullptr);
+std::cout << t;
+~~~
+std::localtime|<ctime>|C++98|Time|time local calendar year month day gmtime
+Splits a time_t into calendar fields. The returned pointer is shared, so it is not thread safe. std::gmtime gives UTC.
+t: 0 => year: 1970
+std::time_t t = 0;
+std::tm* tm = std::localtime(&t);
+std::cout << tm->tm_year + 1900;
+~~~
+std::put_time|<iomanip>|C++11|Time|time format print date strftime
+Writes a std::tm to a stream using format codes. std::strftime does the same into a char buffer.
+t: 0 => text: 1970-01-01
+std::time_t t = 0;
+std::cout << std::put_time(std::gmtime(&t), "%Y-%m-%d %H:%M:%S");
+~~~
+std::clock|<ctime>|C++98|Time|time cpu processor time
+Processor time used by the program, which differs from elapsed wall time.
+work: run => cpu: seconds
+std::clock_t c0 = std::clock();
+double sec = double(std::clock() - c0) / CLOCKS_PER_SEC;
+std::cout << sec;
+~~~
+std::chrono::year_month_day|<chrono>|C++20|Time|time calendar date today
+A calendar date made of year, month and day.
+parts: 2026 12 30 => date: 2026-12-30
+namespace ch = std::chrono;
+ch::year_month_day d{ch::year{2026}, ch::December, ch::day{30}};
+std::cout << d;
+~~~
+std::chrono::sys_days|<chrono>|C++20|Time|time days between dates add date arithmetic
+A date as a count of days, so dates can be subtracted or shifted.
+from: Dec_30 ; to: Jan_2 => days: 3
+namespace ch = std::chrono;
+using namespace std::chrono_literals;
+ch::sys_days a = 2026y / 12 / 30, b = 2027y / 1 / 2;
+std::cout << (b - a).count();
+~~~
+std::chrono::weekday|<chrono>|C++20|Time|time day of week monday
+Finds the day of the week for a date.
+date: 2026-12-30 => day: Wed
+using namespace std::chrono_literals;
+namespace ch = std::chrono;
+ch::weekday w{ch::sys_days{2026y / 12 / 30}};
+std::cout << w;
+~~~
+std::chrono::hh_mm_ss|<chrono>|C++20|Time|time split hours minutes seconds clock
+Splits a duration into hours, minutes and seconds.
+seconds: 3725 => clock: 01:02:05
+using namespace std::chrono_literals;
+std::chrono::hh_mm_ss t{3725s};
+std::cout << t;
+~~~
+std::format with chrono|<format>|C++20|Time|time format date string
+std::format accepts chrono types with date and time codes.
+date: 2026-12-30 => text: 30/12/2026
+using namespace std::chrono_literals;
+namespace ch = std::chrono;
+ch::sys_days d = 2026y / 12 / 30;
+std::cout << std::format("{:%d/%m/%Y}", d);
+~~~
+std::chrono::parse|<chrono>|C++20|Time|time parse string to date
+Reads a date or time from a stream. Compiler support is newer than for most of chrono.
+text: 2026-12-30 => date: sys_days
+using namespace std::chrono_literals;
+std::istringstream in("2026-12-30");
+std::chrono::sys_days d;
+in >> std::chrono::parse("%F", d);
+std::cout << d;
+~~~
+std::chrono::zoned_time|<chrono>|C++20|Time|time timezone convert zone
+A time paired with a time zone. Needs time zone data at run time.
+utc: 12:00 => Berlin: 13:00
+using namespace std::chrono_literals;
+namespace ch = std::chrono;
+auto utc = ch::sys_days{2026y / 12 / 30} + 12h;
+ch::zoned_time berlin{"Europe/Berlin", utc};
+std::cout << berlin;`;
 
 // Output of each example, captured with GCC 14.2
 const OUT = {
+"std::chrono_literals": "2500ms", "std::chrono::duration": "120", "std::chrono::duration_cast": "3", "std::chrono::floor": "3 4", "std::chrono::time_point": "5", "std::chrono::system_clock": "1798612502   (varies per run)", "std::chrono::high_resolution_clock": "69   (varies per run)", "std::this_thread::sleep_for": "awake", "std::this_thread::sleep_until": "deadline reached", "std::time": "1798612510   (varies per run)", "std::localtime": "1970", "std::put_time": "1970-01-01 00:00:00", "std::clock": "0   (varies per run)", "std::chrono::year_month_day": "2026-12-30", "std::chrono::sys_days": "3", "std::chrono::weekday": "Wed", "std::chrono::hh_mm_ss": "01:02:05", "std::format with chrono": "30/12/2026", "std::chrono::parse": "2026-12-30", "std::chrono::zoned_time": "2026-12-30 13:00:00 CET",
 "std::mt19937": "1608637542 3421126067 4083286876", "std::random_device": "2559151327   (varies per run)", "std::uniform_int_distribution": "3 5 6 2 5   (may differ on other compilers)", "std::uniform_real_distribution": "0.796543   (may differ on other compilers)", "std::bernoulli_distribution": "false   (may differ on other compilers)", "std::normal_distribution": "91.7465   (may differ on other compilers)", "std::discrete_distribution": "1   (may differ on other compilers)", "std::shuffle": "2 4 3 1   (may differ on other compilers)", "std::sample": "1 4 5   (may differ on other compilers)",
 "std::move": "Hi",
 "std::swap": "2 1",
