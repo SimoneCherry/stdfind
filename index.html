@@ -484,10 +484,75 @@ Converts an enum to its underlying integer type.
 e: Red => n: 0
 enum class Color { Red };
 auto n = std::to_underlying(Color::Red);
-std::cout << n;`;
+std::cout << n;
+~~~
+std::mt19937|<random>|C++11|Random numbers|random generator engine seed
+The standard Mersenne Twister generator. The same seed gives the same sequence. Not suitable for security.
+seed: 42 => numbers: n1 n2 n3
+std::mt19937 gen(42);
+for (int i = 0; i < 3; ++i) std::cout << gen() << ' ';
+~~~
+std::random_device|<random>|C++11|Random numbers|random seed entropy unpredictable
+Produces a seed from the system. It is typically non-deterministic, but the standard does not guarantee it.
+system: entropy => seed: ?
+std::random_device rd;
+std::mt19937 gen(rd());
+std::cout << gen();
+~~~
+std::uniform_int_distribution|<random>|C++11|Random numbers|random integer range dice rand between
+Picks integers evenly from a range, including both ends.
+range: 1 6 => roll: ?
+std::mt19937 gen(42);
+std::uniform_int_distribution<int> dice(1, 6);
+for (int i = 0; i < 5; ++i) std::cout << dice(gen) << ' ';
+~~~
+std::uniform_real_distribution|<random>|C++11|Random numbers|random float double decimal between
+Picks real numbers evenly from a range that excludes the upper end.
+range: 0.0 1.0 => value: ?
+std::mt19937 gen(42);
+std::uniform_real_distribution<double> d(0.0, 1.0);
+std::cout << d(gen);
+~~~
+std::bernoulli_distribution|<random>|C++11|Random numbers|random probability coin flip true false chance
+Returns true with a given probability.
+p: 0.5 => flip: ?
+std::mt19937 gen(42);
+std::bernoulli_distribution coin(0.5);
+std::cout << std::boolalpha << coin(gen);
+~~~
+std::normal_distribution|<random>|C++11|Random numbers|random gaussian bell curve mean deviation noise
+Samples a bell curve with a given mean and standard deviation.
+mean: 100 ; stddev: 15 => value: ?
+std::mt19937 gen(42);
+std::normal_distribution<double> d(100.0, 15.0);
+std::cout << d(gen);
+~~~
+std::discrete_distribution|<random>|C++11|Random numbers|random weighted choice probability loot
+Picks an index according to weights.
+weights: 70 20 10 => index: ?
+std::mt19937 gen(42);
+std::discrete_distribution<int> d{70, 20, 10};
+std::cout << d(gen);
+~~~
+std::shuffle|<algorithm>|C++11|Random numbers|random shuffle reorder cards permutation
+Reorders a range randomly. Use it instead of the removed std::random_shuffle.
+v: 1 2 3 4 => v: 2 4 3 1
+std::vector<int> v{1, 2, 3, 4};
+std::mt19937 gen(42);
+std::shuffle(v.begin(), v.end(), gen);
+for (int x : v) std::cout << x << ' ';
+~~~
+std::sample|<algorithm>|C++17|Random numbers|random pick choose n elements without repeat
+Picks several elements without choosing any position twice.
+v: 1 2 3 4 5 => picked: ? ? ?
+std::vector<int> v{1, 2, 3, 4, 5}, out;
+std::mt19937 gen(42);
+std::sample(v.begin(), v.end(), std::back_inserter(out), 3, gen);
+for (int x : out) std::cout << x << ' ';`;
 
 // Output of each example, captured with GCC 14.2
 const OUT = {
+"std::mt19937": "1608637542 3421126067 4083286876", "std::random_device": "2559151327   (varies per run)", "std::uniform_int_distribution": "3 5 6 2 5   (may differ on other compilers)", "std::uniform_real_distribution": "0.796543   (may differ on other compilers)", "std::bernoulli_distribution": "false   (may differ on other compilers)", "std::normal_distribution": "91.7465   (may differ on other compilers)", "std::discrete_distribution": "1   (may differ on other compilers)", "std::shuffle": "2 4 3 1   (may differ on other compilers)", "std::sample": "1 4 5   (may differ on other compilers)",
 "std::move": "Hi",
 "std::swap": "2 1",
 "std::exchange": "9 5",
