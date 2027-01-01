@@ -697,10 +697,83 @@ using namespace std::chrono_literals;
 namespace ch = std::chrono;
 auto utc = ch::sys_days{2026y / 12 / 30} + 12h;
 ch::zoned_time berlin{"Europe/Berlin", utc};
-std::cout << berlin;`;
+std::cout << berlin;
+~~~
+std::async|<future>|C++11|Concurrency|future run task in background return result parallel
+Runs a function and returns a future for its result. With std::launch::async it runs on another thread.
+task: 6x7 => future: 42
+auto f = std::async(std::launch::async, [] { return 6 * 7; });
+std::cout << f.get();
+~~~
+std::future|<future>|C++11|Concurrency|future get wait result from thread
+Receives a result that will be ready later. get() waits for it and can be called only once.
+future: pending => value: 10 ; valid: false
+std::future<int> f = std::async([] { return 10; });
+std::cout << f.get() << ' ' << std::boolalpha << f.valid();
+~~~
+std::promise|<future>|C++11|Concurrency|future send value between threads exception
+The sending end of a future. One thread sets a value or an exception and another receives it.
+promise: 5 => future: 5
+std::promise<int> p;
+auto f = p.get_future();
+std::thread t([&p] { p.set_value(5); });
+std::cout << f.get();
+t.join();
+~~~
+std::packaged_task|<future>|C++11|Concurrency|future wrap function task queue thread pool
+Wraps a callable so its result goes to a future. Useful for task queues.
+function: add => future: 5
+std::packaged_task<int(int, int)> task([](int a, int b) { return a + b; });
+auto f = task.get_future();
+std::thread t(std::move(task), 2, 3);
+std::cout << f.get();
+t.join();
+~~~
+std::shared_future|<future>|C++11|Concurrency|future multiple waiters read many times
+A copyable future whose result can be read many times, by several owners.
+future: 7 => a: 7 ; b: 7
+std::shared_future<int> a = std::async([] { return 7; }).share();
+auto b = a;
+std::cout << a.get() << ' ' << b.get();
+~~~
+std::future_status|<future>|C++11|Concurrency|future wait_for timeout poll ready
+wait_for returns ready, timeout or deferred without consuming the result.
+wait: 10ms => status: timeout
+std::promise<int> p;
+auto f = p.get_future();
+auto st = f.wait_for(std::chrono::milliseconds(10));
+std::cout << (st == std::future_status::timeout ? "timeout" : "ready");
+~~~
+std::future_error|<future>|C++11|Concurrency|future broken promise exception
+Thrown on misuse. A promise destroyed without a result gives a broken_promise error.
+promise: destroyed => error: broken_promise
+std::future<int> f;
+{ std::promise<int> p; f = p.get_future(); }
+try { f.get(); }
+catch (const std::future_error& e) {
+    std::cout << (e.code() == std::future_errc::broken_promise ? "broken promise" : "other");
+}
+~~~
+std::enable_if|<type_traits>|C++11|Templates|enableif sfinae template condition restrict overload
+Removes a template from overload resolution when a condition is false (SFINAE). In C++20, concepts are usually clearer.
+T: int double => allowed: int
+template <typename T>
+typename std::enable_if<std::is_integral<T>::value, T>::type
+twice(T x) { return x * 2; }
+std::cout << twice(21); // twice(2.5) would not compile
+~~~
+std::enable_if_t|<type_traits>|C++14|Templates|enableif sfinae overload by type
+Shorthand for enable_if<...>::type. Here it chooses between two overloads. The conditions must be in the signature.
+arg: 1 2.5 => picks: int float
+template <typename T, std::enable_if_t<std::is_integral_v<T>, int> = 0>
+const char* kind(T) { return "int"; }
+template <typename T, std::enable_if_t<std::is_floating_point_v<T>, int> = 0>
+const char* kind(T) { return "float"; }
+std::cout << kind(1) << ' ' << kind(2.5); // _v needs C++17`;
 
 // Output of each example, captured with GCC 14.2
 const OUT = {
+"std::async": "42", "std::future": "10 false", "std::promise": "5", "std::packaged_task": "5", "std::shared_future": "7 7", "std::future_status": "timeout", "std::future_error": "broken promise", "std::enable_if": "42", "std::enable_if_t": "int float",
 "std::chrono_literals": "2500ms", "std::chrono::duration": "120", "std::chrono::duration_cast": "3", "std::chrono::floor": "3 4", "std::chrono::time_point": "5", "std::chrono::system_clock": "1798612502   (varies per run)", "std::chrono::high_resolution_clock": "69   (varies per run)", "std::this_thread::sleep_for": "awake", "std::this_thread::sleep_until": "deadline reached", "std::time": "1798612510   (varies per run)", "std::localtime": "1970", "std::put_time": "1970-01-01 00:00:00", "std::clock": "0   (varies per run)", "std::chrono::year_month_day": "2026-12-30", "std::chrono::sys_days": "3", "std::chrono::weekday": "Wed", "std::chrono::hh_mm_ss": "01:02:05", "std::format with chrono": "30/12/2026", "std::chrono::parse": "2026-12-30", "std::chrono::zoned_time": "2026-12-30 13:00:00 CET",
 "std::mt19937": "1608637542 3421126067 4083286876", "std::random_device": "2559151327   (varies per run)", "std::uniform_int_distribution": "3 5 6 2 5   (may differ on other compilers)", "std::uniform_real_distribution": "0.796543   (may differ on other compilers)", "std::bernoulli_distribution": "false   (may differ on other compilers)", "std::normal_distribution": "91.7465   (may differ on other compilers)", "std::discrete_distribution": "1   (may differ on other compilers)", "std::shuffle": "2 4 3 1   (may differ on other compilers)", "std::sample": "1 4 5   (may differ on other compilers)",
 "std::move": "Hi",
